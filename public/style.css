@@ -25,12 +25,28 @@ body {
     padding: 20px;
     background: rgba(0, 0, 0, 0.7);
     border-radius: 10px;
+    /* Border-box so width: 90% includes the 20px padding: without it the
+       menu renders 40px wider than its width (364px in a 360px viewport)
+       and its edges are clipped by #app's overflow: hidden.
+       NOTE: identical to the fix planned for #51 (Safari layout) — the
+       same one-line declaration, so whichever PR merges first, the other
+       merges cleanly. */
+    box-sizing: border-box;
+    /* The menu is taller than short viewports (978px tall in an 844x390
+       landscape viewport). Let it scroll inside #app instead of being
+       clipped with no way to reach the Play button. */
+    overflow-y: auto;
+    max-height: 100%;
 }
 
 .form-element {
     width: 100%;
     margin: 10px 0;
-    padding: 10px;
+    /* 12px vertical padding + 20px line-height + 2px border = 46px tall,
+       meeting the 44px minimum touch-target size (WCAG 2.2 AA target size).
+       Was 10px padding = 42px tall. font-size stays 16px so iOS Safari
+       does not zoom the page when the bet input is focused. */
+    padding: 12px;
     background-color: #111111;
     color: rgba(255, 255, 255, 0.87);
     border: 1px solid rgba(255, 255, 255, 0.87);
@@ -109,7 +125,16 @@ input.form-element {
     font-size: 18px;
     font-weight: bold;
     cursor: pointer;
-    padding: 0 0 0 10px;
+    /* 44x44px minimum touch target (was ~21x18px). The button is a flex
+       box so the "x" stays centred in the enlarged hit area. */
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    margin-left: 10px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     line-height: 1;
 }
 
@@ -146,5 +171,93 @@ input.form-element {
     #menu {
         width: 20%;
         max-width: none;
+    }
+}
+
+/* Mobile (portrait phones and narrow screens): the game canvas is sized
+   to the window by Phaser, so in the default column layout it fills the
+   viewport and pushes #menu below the fold, where #app's overflow: hidden
+   clips it with no way to scroll. Cap the game at 45vh so the menu gets
+   the remaining space, and let the menu scroll internally when it is
+   still taller than the space left (it is ~610px tall at 390x844). */
+@media (max-width: 599px) {
+    #app {
+        justify-content: flex-start;
+    }
+
+    #game-container {
+        flex: 0 0 45vh;
+        height: 45vh;
+        width: 100%;
+        overflow: hidden;
+    }
+
+    /* Backstop for the canvas Phaser sizes inline: clamp it to its parent
+       (Phaser's FIT mode already sizes to the parent, this only guards
+       against the canvas spilling over the menu). */
+    #game-container canvas {
+        max-width: 100%;
+        max-height: 100%;
+    }
+
+    #menu {
+        flex: 1 1 auto;
+        min-height: 0;
+        width: 100%;
+        max-width: 480px;
+    }
+}
+
+/* Very narrow phones (<=400px): compact the menu so its content fits
+   without horizontal overflow. */
+@media (max-width: 400px) {
+    #menu {
+        padding: 12px;
+    }
+
+    #menu h3 {
+        margin: 8px 0;
+        font-size: 16px;
+    }
+
+    #menu ol,
+    #menu p {
+        font-size: 14px;
+    }
+
+    .form-element {
+        margin: 8px 0;
+    }
+}
+
+/* Short viewports (landscape phones, short desktop windows): the menu is
+   ~980px tall in an 844x390 landscape viewport while the viewport is only
+   390px tall, so compact its spacing and — in the row layout — give it
+   more width than the 20% desktop rule so its text stays readable. The
+   menu still scrolls internally (overflow-y: auto on #menu) when needed. */
+@media (max-height: 500px) {
+    #menu {
+        padding: 8px 16px;
+    }
+
+    #menu h3 {
+        margin: 6px 0;
+    }
+
+    .form-element {
+        margin: 6px 0;
+        /* Vertical padding stays 12px so the 44px touch target holds
+           even in the compact short-viewport layout. */
+    }
+
+    #game-container {
+        flex-basis: 40vh;
+        height: 40vh;
+    }
+}
+
+@media (max-height: 500px) and (min-width: 600px) {
+    #menu {
+        width: 32%;
     }
 }
