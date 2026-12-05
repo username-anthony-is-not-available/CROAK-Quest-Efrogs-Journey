@@ -1,6 +1,7 @@
 import { useRef, useCallback, useEffect } from 'react';
 import { PhaserGame, IPhaserGameRef } from "./game/PhaserGame";
 import { EventBus } from './game/EventBus';
+import { KEYBOARD_SHORTCUTS, resolveMenuShortcut } from './game/keyboardShortcuts';
 import WalletManager from './web3/WalletManager';
 import { normalizeWeb3Error } from './web3/errorNormalizer';
 import { useAppDispatch, useAppSelector } from './store/hooks';
@@ -28,6 +29,10 @@ function App() {
     const toast = useAppSelector((state) => state.ui.toast);
     const isFormDisabled = useAppSelector(selectIsFormDisabled);
 
+    // The Play Now button is enabled exactly when a bet can be placed.
+    // Keyboard shortcuts honour the same condition (see keyboardShortcuts.ts).
+    const canPlay = !isFormDisabled;
+
     const connectWallet = async () => {
         dispatch(clearToast());
         try {
@@ -45,6 +50,12 @@ function App() {
     };
 
     const changeScene = async () => {
+        // Guard the keyboard path too: Enter in the bet field submits the
+        // form even when the Play button is disabled, so re-check here.
+        if (!canPlay) {
+            return;
+        }
+
         const betAmountInt = parseInt(betAmount, 10);
 
         if (isNaN(betAmountInt) || betAmountInt <= 0) {
@@ -98,9 +109,24 @@ function App() {
         }
     };
 
+    // Enter in the bet amount field submits the play form.
+    const handlePlaySubmit = (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        void changeScene();
+    };
+
     // References to the PhaserGame component (game and scene are exposed)
     const phaserRef = useRef<IPhaserGameRef>(null);
     const pendingRecoveryResultRef = useRef<{ won: boolean } | null>(null);
+    const menuRef = useRef<HTMLDivElement>(null);
+
+    // Move focus from the game canvas into the first enabled menu control.
+    const focusMenuControls = useCallback(() => {
+        const firstEnabledControl = menuRef.current?.querySelector<HTMLElement>(
+            'button:not([disabled]), input:not([disabled])'
+        );
+        firstEnabledControl?.focus();
+    }, []);
 
     const handlePendingTxRecovery = useCallback((recovered: { won: boolean; amount?: string }) => {
         dispatch(showToast({
@@ -141,6 +167,20 @@ function App() {
         dispatch(setGameInProgress(false));
     }, [dispatch]);
 
+    // Escape dismisses the notification toast without a mouse.
+    useEffect(() => {
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (resolveMenuShortcut(event, 'document', { canPlay, hasToast: toast !== null }) === 'dismiss-toast') {
+                dispatch(clearToast());
+            }
+        };
+
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [canPlay, toast, dispatch]);
+
     useEffect(() => {
         const handleBalanceChange = (player: string) => {
             console.log(`Wallet balance changed for ${player}`);
@@ -178,8 +218,8 @@ function App() {
 
     return (
         <div id="app">
-            <PhaserGame ref={phaserRef} currentActiveScene={currentScene} onGameOver={gameOver} />
-            <div id="menu">
+            <PhaserGame ref={phaserRef} currentActiveScene={currentScene} onGameOver={gameOver} onGameCanvasActivate={focusMenuControls} />
+            <div id="menu" ref={menuRef}>
                 <h3>How to Play</h3>
                 <ol>
                     <li>Connect your wallet</li>
@@ -194,32 +234,43 @@ function App() {
                 <button className="form-element" onClick={connectWallet} disabled={isConnected}>
                     {isConnected ? "Wallet Connected" : "Connect Wallet"}
                 </button>
-                <input
-                    type="text"
-                    className="form-element"
-                    aria-label="Bet amount in CROAK tokens"
-                    placeholder="Enter $CROAK Amount"
-                    value={betAmount}
-                    onChange={(e) => dispatch(setBetAmount(e.target.value))}
-                    disabled={isFormDisabled}
-                />
-                {validationMessage && <p style={{ color: 'red' }}>{validationMessage}</p>}
+                <form onSubmit={handlePlaySubmit}>
+                    <input
+                        type="text"
+                        className="form-element"
+                        aria-label="Bet amount in CROAK tokens"
+                        aria-describedby="keyboard-shortcuts"
+                        placeholder="Enter $CROAK Amount"
+                        value={betAmount}
+                        onChange={(e) => dispatch(setBetAmount(e.target.value))}
+                        disabled={isFormDisabled}
+                    />
+                    {validationMessage && <p style={{ color: 'red' }}>{validationMessage}</p>}
+                    <button type="submit" className="form-element" disabled={isFormDisabled}>
+                        {isTxProcessing ? (
+                            <span className="btn-loading-container">
+                                <span className="spinner" aria-hidden="true"></span>
+                                Processing...
+                            </span>
+                        ) : (
+                            "Play Now"
+                        )}
+                    </button>
+                </form>
                 {toast && (
                     <div className={`toast toast-${toast.type}`} role="alert">
                         <span>{toast.message}</span>
                         <button type="button" className="toast-close-btn" onClick={() => dispatch(clearToast())} aria-label="Close notification">&times;</button>
                     </div>
                 )}
-                <button className="form-element" onClick={changeScene} disabled={isFormDisabled}>
-                    {isTxProcessing ? (
-                        <span className="btn-loading-container">
-                            <span className="spinner" aria-hidden="true"></span>
-                            Processing...
-                        </span>
-                    ) : (
-                        "Play Now"
-                    )}
-                </button>
+                <h3>Keyboard Shortcuts</h3>
+                <ul id="keyboard-shortcuts" className="keyboard-shortcuts">
+                    {KEYBOARD_SHORTCUTS.map((shortcut) => (
+                        <li key={shortcut.action}>
+                            <kbd>{shortcut.keys}</kbd> — {shortcut.description}
+                        </li>
+                    ))}
+                </ul>
             </div>
         </div>
     )
