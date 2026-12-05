@@ -61,8 +61,25 @@ To protect user funds and contract liquidity in an emergency, the contract incor
 - Phaser 3
 - React
 - Vite
+- Redux Toolkit (state management, `src/store/`)
 - Hardhat
 - Solidity
+
+## State Management
+
+React UI state (wallet connection, betting flow, notification toasts) lives in a
+single Redux store built with Redux Toolkit (`src/store/`):
+
+- `wallet` slice — `isConnected` and the Efrogs NFT body base of the connected wallet.
+- `bet` slice — bet amount, game-in-progress and transaction-processing flags, validation message.
+- `ui` slice — the single notification toast.
+
+Components read state with the typed `useAppSelector` hook and update it by
+dispatching slice actions with `useAppDispatch` (`src/store/hooks.ts`). The
+shared form-lock rule (controls disabled unless connected and idle) is the
+`selectIsFormDisabled` selector (`src/store/selectors.ts`). Phaser keeps its
+own internal game state; the store owns React UI state only. Store behaviour
+is covered by `test/reduxStore.test.ts`.
 
 This project is built upon the Phaser 3 React Template. For more details, refer to the [official GitHub repository](https://github.com/phaserjs/template-react).
 
