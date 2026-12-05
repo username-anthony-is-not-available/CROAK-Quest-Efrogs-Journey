@@ -20,8 +20,8 @@ This is a **demo project** built for the Linea Dev Cook-Off challenge. While ful
 - **Blockchain Integration**: Connect your crypto wallet to play and verify Efrogs NFT ownership.
 - **$CROAK Betting System**: Use $CROAK tokens to power up your frog's jumps.
 - **Efrogs NFT Ownership**: Personalize your in-game frog with your Efrogs NFT.
-- **Keyboard Navigation**: Play without a mouse — Tab moves between controls, Enter in the bet amount field places your bet, Escape dismisses notifications, and Enter or Space on the game canvas jumps focus to the game controls. A visible focus outline marks the focused control.
 - **Charming Visuals**: Enjoy ~~vibrant graphics~~ poorly drawn pixel art that bring the pond and its inhabitants to life.
+- **Keyboard Navigation**: Play without a mouse — Tab moves between controls, Enter in the bet amount field places your bet, Escape dismisses notifications, and Enter or Space on the game canvas jumps focus to the game controls. A visible focus outline marks the focused control.
 - **Mobile Layout**: On phones the game area is capped so the betting menu stays on screen and scrolls when needed, and buttons meet the 44px minimum touch-target size (see `e2e/mobile-responsiveness.spec.ts`).
 
 ## Tamper-Proof Randomness (Chainlink VRF)
@@ -62,8 +62,25 @@ To protect user funds and contract liquidity in an emergency, the contract incor
 - Phaser 3
 - React
 - Vite
+- Redux Toolkit (state management, `src/store/`)
 - Hardhat
 - Solidity
+
+## State Management
+
+React UI state (wallet connection, betting flow, notification toasts) lives in a
+single Redux store built with Redux Toolkit (`src/store/`):
+
+- `wallet` slice — `isConnected` and the Efrogs NFT body base of the connected wallet.
+- `bet` slice — bet amount, game-in-progress and transaction-processing flags, validation message.
+- `ui` slice — the single notification toast.
+
+Components read state with the typed `useAppSelector` hook and update it by
+dispatching slice actions with `useAppDispatch` (`src/store/hooks.ts`). The
+shared form-lock rule (controls disabled unless connected and idle) is the
+`selectIsFormDisabled` selector (`src/store/selectors.ts`). Phaser keeps its
+own internal game state; the store owns React UI state only. Store behaviour
+is covered by `test/reduxStore.test.ts`.
 
 This project is built upon the Phaser 3 React Template. For more details, refer to the [official GitHub repository](https://github.com/phaserjs/template-react).
 
