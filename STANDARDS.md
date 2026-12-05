@@ -17,7 +17,7 @@ This document defines the development guidelines and standards for the CROAK Que
 - **Framework:** React 18+ with Vite as the build tool.
 - **Game Engine:** Phaser 3.80.1.
 - **Linting:** Follow ESLint configurations provided in `.eslintrc.cjs`.
-- **State Management:** Use React hooks (useState, useEffect, useContext) for UI state and Phaser's internal systems for game state.
+- **State Management:** Use Redux Toolkit for shared React UI state (wallet, betting flow, toasts) via the store in `src/store/`; use React hooks (useState, useEffect) only for component-local ephemeral state, and Phaser's internal systems for game state.
 
 ## 3. Testing Requirements
 

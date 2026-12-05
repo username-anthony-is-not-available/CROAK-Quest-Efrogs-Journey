@@ -9,6 +9,7 @@ This document tracks the milestones and tasks for CROAK Quest: Efrogs' Journey.
 - [x] Develop core smart contracts (CroakQuestEfrogsJourney).
 - [x] Integrate basic betting mechanics.
 - [x] Connect Efrogs NFT ownership for in-game bonuses.
+- [x] Integrate Redux Toolkit for state management (#52).
 - [ ] Initialize IPM: Setup Standards and Backlog.
 
 ### 🟡 Milestone 1: Gameplay Enhancements
