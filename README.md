@@ -21,6 +21,7 @@ This is a **demo project** built for the Linea Dev Cook-Off challenge. While ful
 - **$CROAK Betting System**: Use $CROAK tokens to power up your frog's jumps.
 - **Efrogs NFT Ownership**: Personalize your in-game frog with your Efrogs NFT.
 - **Charming Visuals**: Enjoy ~~vibrant graphics~~ poorly drawn pixel art that bring the pond and its inhabitants to life.
+- **Keyboard Navigation**: Play without a mouse — Tab moves between controls, Enter in the bet amount field places your bet, Escape dismisses notifications, and Enter or Space on the game canvas jumps focus to the game controls. A visible focus outline marks the focused control.
 - **Mobile Layout**: On phones the game area is capped so the betting menu stays on screen and scrolls when needed, and buttons meet the 44px minimum touch-target size (see `e2e/mobile-responsiveness.spec.ts`).
 
 ## Tamper-Proof Randomness (Chainlink VRF)
