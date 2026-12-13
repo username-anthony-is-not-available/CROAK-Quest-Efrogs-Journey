@@ -6,6 +6,12 @@ import IERC20_ABI from './IERC20_ABI.json' with { type: 'json' };
 import IERC721_ABI from './IERC721_ABI.json' with { type: 'json' };
 import IERC721Enumerable_ABI from './IERC721Enumerable_ABI.json' with { type: 'json' };
 import { normalizeWeb3Error, isUserRejectionError } from './errorNormalizer.ts';
+import {
+    sanitizeTokenMetadataUrl,
+    validateEthereumAddress,
+    validatePendingTxRecord,
+    validatePositiveBetNumber
+} from './inputValidation.ts';
 
 const LINEA_RPC_URLS = [
     'https://rpc.linea.build',
@@ -118,12 +124,18 @@ class WalletManager {
         if (!this.signer) {
             throw new Error("Wallet not connected");
         }
-        this.croakQuestEfrogsJourney = new ethers.Contract(bettingGameAddress, CroakQuestEfrogsJourneyABI, this.signer) as unknown as CroakQuestEfrogsJourney;
-        this.token = new ethers.Contract(tokenAddress, IERC20_ABI, this.signer) as unknown as MockERC20;
+        const validBettingAddress = validateEthereumAddress(bettingGameAddress, "betting contract address");
+        const validTokenAddress = validateEthereumAddress(tokenAddress, "token contract address");
+        const validNftAddress = nftCollectionAddress
+            ? validateEthereumAddress(nftCollectionAddress, "NFT contract address")
+            : null;
 
-        this.nftAddress = nftCollectionAddress;
-        if (nftCollectionAddress) {
-            const nftInst = new ethers.Contract(nftCollectionAddress, IERC721_ABI, this.signer) as unknown as MockERC721;
+        this.croakQuestEfrogsJourney = new ethers.Contract(validBettingAddress, CroakQuestEfrogsJourneyABI, this.signer) as unknown as CroakQuestEfrogsJourney;
+        this.token = new ethers.Contract(validTokenAddress, IERC20_ABI, this.signer) as unknown as MockERC20;
+
+        this.nftAddress = validNftAddress;
+        if (validNftAddress) {
+            const nftInst = new ethers.Contract(validNftAddress, IERC721_ABI, this.signer) as unknown as MockERC721;
             this.efrogsNFT = nftInst;
             this.nftContract = nftInst;
         } else {
@@ -131,10 +143,11 @@ class WalletManager {
             this.nftContract = null;
         }
 
-        console.log(`[WalletManager] Contracts initialized with Betting: ${bettingGameAddress}, Token: ${tokenAddress}, NFT: ${nftCollectionAddress}`);
+        console.log(`[WalletManager] Contracts initialized with Betting: ${validBettingAddress}, Token: ${validTokenAddress}, NFT: ${validNftAddress}`);
     }
 
     async placeBet(amount: number, onTxSent?: (tx: any) => void) {
+        const validatedAmount = validatePositiveBetNumber(amount);
         if (!this.croakQuestEfrogsJourney || !this.token) {
             throw new Error("Contracts not initialized");
         }
@@ -142,12 +155,12 @@ class WalletManager {
         try {
             await this.checkAndSwitchToLinea();
 
-            const parsedAmount = ethers.parseUnits(amount.toString(), 18);
+            const parsedAmount = ethers.parseUnits(validatedAmount.toString(), 18);
             const approvalTx = await this.token.approve(await this.croakQuestEfrogsJourney.getAddress(), parsedAmount);
             await approvalTx.wait();
             const betTx = await this.croakQuestEfrogsJourney.bet(parsedAmount);
 
-            this.savePendingTransaction(betTx.hash, amount);
+            this.savePendingTransaction(betTx.hash, validatedAmount);
 
             if (onTxSent) {
                 onTxSent(betTx);
@@ -226,8 +239,9 @@ class WalletManager {
             const raw = window.localStorage.getItem(PENDING_TX_STORAGE_KEY);
             if (!raw) return null;
 
-            const data = JSON.parse(raw);
-            if (!data || !data.txHash || typeof data.timestamp !== 'number') {
+            const parsed: unknown = JSON.parse(raw);
+            const data = validatePendingTxRecord(parsed);
+            if (!data) {
                 this.clearPendingTransaction();
                 return null;
             }
@@ -359,9 +373,7 @@ class WalletManager {
         try {
             const contract = await this.getNFTContractData(contractAddress);
             const tokenURI: string = await contract.tokenURI(tokenId);
-            const url = tokenURI.startsWith('ipfs://')
-                ? tokenURI.replace('ipfs://', 'https://ipfs.io/ipfs/')
-                : tokenURI;
+            const url = sanitizeTokenMetadataUrl(tokenURI);
             const response = await fetch(url);
             const metadata = await response.json();
             return metadata;

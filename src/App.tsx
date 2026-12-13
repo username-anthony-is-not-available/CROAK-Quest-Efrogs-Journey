@@ -4,6 +4,7 @@ import { EventBus } from './game/EventBus';
 import { KEYBOARD_SHORTCUTS, resolveMenuShortcut } from './game/keyboardShortcuts';
 import WalletManager from './web3/WalletManager';
 import { normalizeWeb3Error } from './web3/errorNormalizer';
+import { validateBetAmountInput } from './web3/inputValidation';
 import { useAppDispatch, useAppSelector } from './store/hooks';
 import { selectIsFormDisabled } from './store/selectors';
 import { walletConnected } from './store/walletSlice';
@@ -56,12 +57,14 @@ function App() {
             return;
         }
 
-        const betAmountInt = parseInt(betAmount, 10);
+        const validation = validateBetAmountInput(betAmount);
 
-        if (isNaN(betAmountInt) || betAmountInt <= 0) {
-            dispatch(setValidationMessage("Please enter an amount greater than 0 to play."));
+        if (!validation.valid) {
+            dispatch(setValidationMessage(validation.error));
             return;
         }
+
+        const betAmountInt = validation.amount;
 
         dispatch(setValidationMessage(''));
         dispatch(clearToast());
@@ -237,12 +240,19 @@ function App() {
                 <form onSubmit={handlePlaySubmit}>
                     <input
                         type="text"
+                        inputMode="numeric"
                         className="form-element"
                         aria-label="Bet amount in CROAK tokens"
                         aria-describedby="keyboard-shortcuts"
+                        aria-invalid={Boolean(validationMessage)}
                         placeholder="Enter $CROAK Amount"
                         value={betAmount}
-                        onChange={(e) => dispatch(setBetAmount(e.target.value))}
+                        onChange={(e) => {
+                            if (validationMessage) {
+                                dispatch(setValidationMessage(''));
+                            }
+                            dispatch(setBetAmount(e.target.value));
+                        }}
                         disabled={isFormDisabled}
                     />
                     {validationMessage && <p style={{ color: 'red' }}>{validationMessage}</p>}
