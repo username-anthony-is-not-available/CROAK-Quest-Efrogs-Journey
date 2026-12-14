@@ -157,10 +157,37 @@ export function sanitizeTokenMetadataUrl(tokenURI: string): string {
     }
 
     if (trimmed.startsWith('ipfs://')) {
-        const ipfsPath = trimmed.slice('ipfs://'.length).replace(/^\/+/, '');
-        if (ipfsPath.length === 0) {
+        // Parse the path segment by segment instead of concatenating it
+        // raw: a tokenURI like ipfs://../admin would otherwise escape
+        // the /ipfs/ gateway prefix, and ?, # or whitespace would be
+        // smuggled into the fetched URL unencoded.
+        const segments = trimmed
+            .slice('ipfs://'.length)
+            .split('/')
+            .filter((segment) => segment.length > 0);
+        // ipfs://ipfs/<cid> is a common doubled-prefix form.
+        if (segments[0] === 'ipfs') {
+            segments.shift();
+        }
+        if (segments.length === 0) {
             throw new Error('Invalid IPFS token URI.');
         }
+        for (const segment of segments) {
+            let decoded: string;
+            try {
+                decoded = decodeURIComponent(segment);
+            } catch {
+                throw new Error('Invalid IPFS token URI.');
+            }
+            if (
+                decoded === '.' ||
+                decoded === '..' ||
+                /[\s?#\\]/.test(decoded)
+            ) {
+                throw new Error('Invalid IPFS token URI.');
+            }
+        }
+        const ipfsPath = segments.map(encodeURIComponent).join('/');
         return `https://ipfs.io/ipfs/${ipfsPath}`;
     }
 
@@ -184,7 +211,18 @@ export function sanitizeTokenMetadataUrl(tokenURI: string): string {
  * @param data - Unknown parsed JSON value from `localStorage`.
  * @returns A validated {@link PendingTxRecord}, or `null` if malformed or tampered.
  */
-export function validatePendingTxRecord(data: unknown): PendingTxRecord | null {
+/**
+ * How far a pending record's timestamp may lie in the future (clock
+ * skew between write and read) before it is treated as tampered. A
+ * far-future timestamp would otherwise never age past the recovery
+ * TTL, so the stale record would be retried forever.
+ */
+export const MAX_PENDING_TX_CLOCK_SKEW_MS = 5 * 60 * 1000;
+
+export function validatePendingTxRecord(
+    data: unknown,
+    now: number = Date.now()
+): PendingTxRecord | null {
     if (data === null || typeof data !== 'object') {
         return null;
     }
@@ -196,11 +234,24 @@ export function validatePendingTxRecord(data: unknown): PendingTxRecord | null {
         return null;
     }
 
-    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) {
+    // Same bounds as a freshly validated bet: records are only ever
+    // written with a validated whole-number amount, so anything else
+    // (fractional, unsafe, above MAX_BET_AMOUNT) is tampered.
+    if (
+        typeof amount !== 'number' ||
+        !Number.isSafeInteger(amount) ||
+        amount <= 0 ||
+        amount > MAX_BET_AMOUNT
+    ) {
         return null;
     }
 
-    if (typeof timestamp !== 'number' || !Number.isFinite(timestamp) || timestamp <= 0) {
+    if (
+        typeof timestamp !== 'number' ||
+        !Number.isFinite(timestamp) ||
+        timestamp <= 0 ||
+        timestamp > now + MAX_PENDING_TX_CLOCK_SKEW_MS
+    ) {
         return null;
     }
 

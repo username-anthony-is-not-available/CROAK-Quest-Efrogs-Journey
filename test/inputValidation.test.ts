@@ -145,6 +145,29 @@ describe("Client-side Input Validation (#56)", function () {
                 expect(() => sanitizeTokenMetadataUrl(bad)).to.throw();
             }
         });
+
+        it("rejects ipfs:// paths that escape the gateway prefix or smuggle URL syntax", function () {
+            for (const bad of [
+                "ipfs://../admin",
+                "ipfs://QmTestHash/../../admin",
+                "ipfs://%2e%2e/admin",
+                "ipfs://QmTestHash/1.json?redirect=evil",
+                "ipfs://QmTestHash/1.json#fragment",
+                "ipfs://QmTestHash/has space.json",
+                "ipfs://QmTestHash\\..\\admin",
+            ]) {
+                expect(() => sanitizeTokenMetadataUrl(bad), bad).to.throw();
+            }
+        });
+
+        it("normalises the doubled ipfs://ipfs/ prefix and encodes segments", function () {
+            expect(sanitizeTokenMetadataUrl("ipfs://ipfs/QmTestHash/1.json")).to.equal(
+                "https://ipfs.io/ipfs/QmTestHash/1.json"
+            );
+            expect(sanitizeTokenMetadataUrl("ipfs://QmTestHash/a+b.json")).to.equal(
+                "https://ipfs.io/ipfs/QmTestHash/a%2Bb.json"
+            );
+        });
     });
 
     describe("validatePendingTxRecord", function () {
@@ -170,6 +193,38 @@ describe("Client-side Input Validation (#56)", function () {
             expect(validatePendingTxRecord({ txHash: validHash, amount: -5, timestamp: 1 })).to.be.null;
             expect(validatePendingTxRecord({ txHash: validHash, amount: 10, timestamp: 0 })).to.be.null;
         });
+
+        it("rejects amounts outside the validated bet bounds", function () {
+            const now = 1700000000000;
+            for (const amount of [1.5, MAX_BET_AMOUNT + 1, Number.MAX_SAFE_INTEGER + 1]) {
+                expect(
+                    validatePendingTxRecord({ txHash: validHash, amount, timestamp: now }, now)
+                ).to.be.null;
+            }
+            expect(
+                validatePendingTxRecord(
+                    { txHash: validHash, amount: MAX_BET_AMOUNT, timestamp: now },
+                    now
+                )
+            ).to.deep.equal({ txHash: validHash, amount: MAX_BET_AMOUNT, timestamp: now });
+        });
+
+        it("rejects future timestamps that would never expire", function () {
+            const now = 1700000000000;
+            expect(
+                validatePendingTxRecord(
+                    { txHash: validHash, amount: 10, timestamp: now + 365 * 24 * 3600 * 1000 },
+                    now
+                )
+            ).to.be.null;
+            // Small clock skew is tolerated.
+            expect(
+                validatePendingTxRecord(
+                    { txHash: validHash, amount: 10, timestamp: now + 60 * 1000 },
+                    now
+                )
+            ).to.not.be.null;
+        });
     });
 
     describe("App.tsx wiring", function () {
@@ -178,6 +233,10 @@ describe("Client-side Input Validation (#56)", function () {
             expect(appSource).to.include("validateBetAmountInput");
             expect(appSource).to.not.include("parseInt(betAmount");
             expect(appSource).to.include("aria-invalid");
+            // The error text must be programmatically associated with
+            // the input, not just rendered next to it.
+            expect(appSource).to.include('id="bet-amount-error"');
+            expect(appSource).to.include("bet-amount-error");
         });
     });
 });
