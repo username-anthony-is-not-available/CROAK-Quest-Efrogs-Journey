@@ -26,7 +26,7 @@
         "deploy": "gh-pages -d build",
         "build": "vite build --config vite/config.prod.mjs",
         "clean-build": "rimraf build",
-        "copy-dist-to-build": "xcopy /s /e /i dist build",
+        "copy-dist-to-build": "node -e \"require('node:fs').cpSync('dist', 'build', { recursive: true })\"",
         "build-and-copy": "npm run clean-build && npm run build && npm run copy-dist-to-build",
         "test": "npx hardhat test test/CroakQuestEfrogsJourney.ts test/errorNormalizer.test.ts test/WalletManagerNFT.test.ts test/WalletManagerRecovery.test.ts test/AppUI.test.ts test/keyboardShortcuts.test.ts test/mobileResponsiveness.test.ts test/LineaFork.test.ts test/reduxStore.test.ts test/inputValidation.test.ts",
         "test:e2e": "playwright test",
