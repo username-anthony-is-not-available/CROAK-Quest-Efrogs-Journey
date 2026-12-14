@@ -243,7 +243,11 @@ function App() {
                         inputMode="numeric"
                         className="form-element"
                         aria-label="Bet amount in CROAK tokens"
-                        aria-describedby="keyboard-shortcuts"
+                        aria-describedby={
+                            validationMessage
+                                ? "keyboard-shortcuts bet-amount-error"
+                                : "keyboard-shortcuts"
+                        }
                         aria-invalid={Boolean(validationMessage)}
                         placeholder="Enter $CROAK Amount"
                         value={betAmount}
@@ -255,7 +259,11 @@ function App() {
                         }}
                         disabled={isFormDisabled}
                     />
-                    {validationMessage && <p style={{ color: 'red' }}>{validationMessage}</p>}
+                    {validationMessage && (
+                        <p id="bet-amount-error" role="alert" style={{ color: 'red' }}>
+                            {validationMessage}
+                        </p>
+                    )}
                     <button type="submit" className="form-element" disabled={isFormDisabled}>
                         {isTxProcessing ? (
                             <span className="btn-loading-container">
